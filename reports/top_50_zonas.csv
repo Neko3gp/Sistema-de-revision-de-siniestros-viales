@@ -1,4 +1,4 @@
-cluster,n_siniestros,severidad,fatales,muertos,heridos,n_peaton_ciclista,x,y,tipo_dominante,causa_dominante,hora_pico,n_reciente,vialidades,conf_gi_todos,conf_gi_reciente,ranking,aforo_relativo
+cluster,n_siniestros,severidad,fatales,muertos,heridos,n_peaton_ciclista,x,y,tipo_dominante,causa_dominante,hora_pico,n_reciente,vialidades,conf_gi_todos,conf_gi_reciente,ranking,indice_prioridad
 1906,283,391,2,2,53,11,389982.19963385904,3175760.4968352495,Colisión con vehículo automotor,Conductor,15,123,homero y tecnologico,0,0,1,91.35
 1634,262,342,0,0,36,7,389671.9983243938,3169452.8809079463,Colisión con vehículo automotor,Conductor,19,146,cantera y juventud,0,0,2,78.67
 3239,255,342,1,1,43,8,391406.49811018,3166592.0731511787,Colisión con vehículo automotor,Conductor,17,129,instituto politecnico nacional y juventud,0,0,3,77.53

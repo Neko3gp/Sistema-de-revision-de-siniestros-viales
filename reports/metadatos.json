@@ -1,7 +1,7 @@
 {
   "version": "1.0",
   "descripcion": "Extractos analíticos para revisión y futura modelación predictiva.",
-  "aforo_relativo": "Índice proxy 0-100; no representa vehículos observados.",
+  "indice_prioridad": "Índice proxy 0-100; no representa vehículos observados.",
   "fuentes": {
     "siniestros": "data/processed/siniestros_asignados.gpkg",
     "red_vial": "data/processed/tramos_con_metricas.gpkg"
