@@ -1,0 +1,60 @@
+# Configuración general del proyecto
+# Rutas, CRS, periodos, top-N, umbrales
+
+project:
+  name: "Sistema de revisión de siniestros viales"
+  region: "Chihuahua"
+  crs_metric: "EPSG:32613"   # UTM zona 13N (métrico)
+  crs_web: "EPSG:4326"       # WGS84 (web)
+
+paths:
+  root: null                 # null = detectar automáticamente (parents[2] de settings.py)
+  raw: "data/raw"
+  processed: "data/processed"
+  interim: "data/interim"
+  external: "data/external"
+  outputs: "outputs"
+  reports: "reports"
+  config: "config"
+  docs: "docs"
+
+periods:
+  all: [2019, 2024]
+  recent: [2022, 2024]
+
+top_n:
+  puntos_criticos: 75
+  rankings: 50
+
+labels:
+  risk: ["Bajo", "Medio", "Alto", "Muy alto", "Crítico"]
+
+# Archivos de entrada (relativos a paths.processed)
+input_files:
+  accidents: "siniestros_asignados.gpkg"
+  segments: "tramos_con_metricas.gpkg"
+  points: "puntos_criticos.gpkg"
+  hotspots: "hotspots_gi.gpkg"  # opcional
+
+# Columnas clave (para validación y documentación)
+key_columns:
+  accidents:
+    - id_unico
+    - indice_severidad
+    - año
+    - calle1_norm
+    - calle2_norm
+    - involucra_peaton
+    - involucra_moto
+    - geometry
+  segments:
+    - id_tramo
+    - vialidad_canon
+    - n_todos
+    - sev_todos
+    - geometry
+  points:
+    - n_siniestros
+    - severidad
+    - n_peaton_ciclista
+    - geometry

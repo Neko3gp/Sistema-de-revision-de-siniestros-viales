@@ -1,35 +1,27 @@
-from __future__ import annotations
+"""Aplicación Streamlit para revisión de siniestros viales."""
 
-import sys
-from pathlib import Path
+from __future__ import annotations
 
 import streamlit as st
 from streamlit.components.v1 import html
 
-SRC_DIR = Path(__file__).resolve().parent / "src"
-sys.path.insert(0, str(SRC_DIR))
-
-from analytics import (  # noqa: E402
-    REPORTS_DIR,
+from siniestros import settings
+from siniestros.analytics.ranking import (
     intersection_ranking,
-    load_data,
     road_ranking,
     segment_ranking,
     top_rows,
-    write_pdf_report,
     zone_ranking,
 )
-
-BASE_DIR = Path(__file__).resolve().parent
-MAP_PATH = BASE_DIR / "outputs" / "mapa_siniestralidad_chihuahua.html"
-
+from siniestros.io.loaders import load_data
+from siniestros.reports import write_pdf_report
 
 st.set_page_config(page_title="Revisión de siniestros Chihuahua", layout="wide")
 st.title("Mapa de siniestralidad vial · Chihuahua")
 st.caption("Sistema de revisión de siniestros · análisis 2019–2024")
 
 try:
-    accidents, segments, points = load_data()
+    accidents, segments, points = load_data(settings)
 except Exception as exc:
     st.error(f"No fue posible cargar los datos consolidados: {exc}")
     st.stop()
@@ -37,8 +29,11 @@ except Exception as exc:
 with st.sidebar:
     st.header("Productos del pipeline")
     st.write("La vista principal conserva el mapa Folium original, con sus capas, leyenda y selector de periodo.")
-    report_pdf = REPORTS_DIR / "reporte_intersecciones_historico.pdf"
-    report_html = REPORTS_DIR / "reporte_intersecciones_historico.html"
+
+    report_pdf = settings.reports_dir / "reporte_intersecciones_historico.pdf"
+    report_html = settings.reports_dir / "reporte_intersecciones_historico.html"
+    map_path = settings.outputs_dir / "mapa_siniestralidad_chihuahua.html"
+
     if report_pdf.exists():
         st.download_button(
             "Descargar reporte general PDF",
@@ -53,29 +48,31 @@ with st.sidebar:
             file_name=report_html.name,
             mime="text/html",
         )
-    if MAP_PATH.exists():
+    if map_path.exists():
         st.download_button(
             "Descargar mapa HTML",
-            data=MAP_PATH.read_bytes(),
-            file_name=MAP_PATH.name,
+            data=map_path.read_bytes(),
+            file_name=map_path.name,
             mime="text/html",
         )
-    for report in sorted(REPORTS_DIR.glob("top_50_*.csv")):
+
+    for report in sorted(settings.reports_dir.glob("top_50_*.csv")):
         st.download_button(
             report.stem.replace("_", " ").title(),
             data=report.read_bytes(),
             file_name=report.name,
             mime="text/csv",
         )
+
     st.divider()
     category = st.selectbox("Ranking auxiliar", ["Intersecciones", "Tramos", "Vialidades", "Zonas"])
     limit = st.slider("Elementos a mostrar", min_value=10, max_value=50, value=20, step=10)
 
 frames = {
-    "Intersecciones": top_rows(intersection_ranking(accidents), limit),
-    "Tramos": top_rows(segment_ranking(segments), limit),
-    "Vialidades": top_rows(road_ranking(segments), limit),
-    "Zonas": top_rows(zone_ranking(points), limit),
+    "Intersecciones": top_rows(intersection_ranking(accidents, settings), limit),
+    "Tramos": top_rows(segment_ranking(segments, settings), limit),
+    "Vialidades": top_rows(road_ranking(segments, settings), limit),
+    "Zonas": top_rows(zone_ranking(points, settings), limit),
 }
 ranking = frames[category]
 
@@ -90,10 +87,10 @@ st.info(
     "No sustituye un conteo vehicular de campo."
 )
 
-if not MAP_PATH.exists():
-    st.warning("El mapa aún no existe. Ejecuta `python run_pipeline.py` para generarlo.")
+if not map_path.exists():
+    st.warning("El mapa aún no existe. Ejecuta `python -m siniestros run` para generarlo.")
 else:
-    html(MAP_PATH.read_text(encoding="utf-8"), height=780, scrolling=False)
+    html(map_path.read_text(encoding="utf-8"), height=780, scrolling=False)
 
 display = ranking.drop(columns=["geometry"], errors="ignore")
 st.subheader(f"Ranking auxiliar · Top {limit}: {category.lower()}")
@@ -116,7 +113,9 @@ if st.button("Generar reporte PDF"):
         or selected.get("vialidad_canon")
         or f"Punto crítico {selected.get('ranking', selected_index + 1)}"
     )
-    pdf_path = write_pdf_report(f"Reporte individual: {label}", selected, REPORTS_DIR / "seleccionado.pdf")
+    output_dir = settings.outputs_dir / "fichas"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    pdf_path = write_pdf_report(f"Reporte individual: {label}", selected, output_dir / "seleccionado.pdf", settings)
     st.success(f"Reporte generado: {pdf_path.name}")
     st.download_button(
         "Descargar reporte PDF",

@@ -7,19 +7,49 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .streamlit/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+.idea/
+.vscode/
+*.egg-info/
+dist/
+build/
+
+# Entorno virtual
+.venv/
+venv/
 
 # Fuentes y capas geoespaciales locales.
 # No subir datos de accidentes, comercios, domicilios ni coordenadas detalladas.
 data/raw/*
-!data/raw/.gitkeep
+!data/raw/README.md
 data/processed/*
-!data/processed/.gitkeep
+!data/processed/README.md
 !data/processed/siniestros_asignados.gpkg
 !data/processed/tramos_con_metricas.gpkg
 !data/processed/puntos_criticos.gpkg
+data/interim/*
+!data/interim/README.md
+data/external/*
+!data/external/README.md
 
 # Salidas locales que pueden contener geometrías o datos detallados.
 outputs/*
-!outputs/.gitkeep
-reports/seleccionado.pdf
-reports/prueba_reporte.pdf
+!outputs/README.md
+
+# Reportes generados (solo tablas pequeñas versionadas en reports/)
+reports/graficas_intersecciones/*
+reports/*.html
+reports/*.pdf
+reports/*.png
+!reports/README.md
+!reports/top_50_*.csv
+!reports/metadatos.json
+!reports/intersecciones_historico.csv
+!reports/intersecciones_tendencia_anual.csv
+
+# Modelos entrenados
+models/
+*.joblib
+*.pkl

@@ -1,0 +1,99 @@
+# Catálogo de contramedidas (Plan v1, Fase C)
+# Estructura: id, nombre, tipo, descripcion, costo_estimado, efectividad_esperada, aplicabilidad
+
+countermeasures:
+  - id: "CM01"
+    nombre: "Rediseño de intersección (rotonda)"
+    tipo: "geometrico"
+    descripcion: "Conversión de cruce semaforizado o con stop a rotonda de un carril"
+    costo_estimado: "alto"
+    efectividad_esperada: "30-50% reducción siniestros"
+    aplicabilidad: ["interseccion", "alto_volumen", "multiples_carriles"]
+    referencias: ["Manual de Seguridad Vial SCT", "CMF Clearinghouse ID 237"]
+
+  - id: "CM02"
+    nombre: "Instalación de semáforo con fase peatonal exclusiva"
+    tipo: "control"
+    descripcion: "Semáforo con fase 'solo peatones' (leading pedestrian interval)"
+    costo_estimado: "medio"
+    efectividad_esperada: "15-25% reducción atropellos"
+    aplicabilidad: ["interseccion", "alto_peaton", "urbano"]
+    referencias: ["NACTO Urban Street Design Guide", "CMF Clearinghouse ID 1417"]
+
+  - id: "CM03"
+    nombre: "Reducción de carriles (road diet) 4 a 3 carriles"
+    tipo: "geometrico"
+    descripcion: "Conversión de 4 carriles (2 por sentido) a 3 (1 por sentido + giro central)"
+    costo_estimado: "bajo"
+    efectividad_esperada: "20-35% reducción siniestros totales"
+    aplicabilidad: ["tramo", "vialidad_primaria", "volumen_moderado"]
+    referencias: ["FHWA Road Diet Informational Guide", "CMF Clearinghouse ID 2099"]
+
+  - id: "CM04"
+    nombre: "Cruce peatonal elevado (lomo de burro en intersección)"
+    tipo: "geometrico"
+    descripcion: "Elevación del cruce peatonal a nivel de banqueta"
+    costo_estimado: "bajo"
+    efectividad_esperada: "40-60% reducción velocidad, 25% reducción atropellos"
+    aplicabilidad: ["interseccion", "zona_escolar", "residential"]
+    referencias: ["OMS Speed Management", "CMF Clearinghouse ID 1884"]
+
+  - id: "CM05"
+    nombre: "Iluminación led en intersección/tramo"
+    tipo: "ambiental"
+    descripcion: "Mejora de iluminación vial con tecnología LED"
+    costo_estimado: "medio"
+    efectividad_esperada: "20-35% reducción siniestros nocturnos"
+    aplicabilidad: ["interseccion", "tramo", "alto_nocturno"]
+    referencias: ["CIE 115:2010", "CMF Clearinghouse ID 1560"]
+
+  - id: "CM06"
+    nombre: "Separación física ciclovía (bordillo/barrera)"
+    tipo: "geometrico"
+    descripcion: "Ciclovía segregada del tráfico motorizado"
+    costo_estimado: "alto"
+    efectividad_esperada: "40-50% reducción siniestros ciclistas"
+    aplicabilidad: ["tramo", "alto_ciclista", "vialidad_primaria"]
+    referencias: ["CROW Design Manual for Bicycle Traffic", "CMF Clearinghouse ID 2375"]
+
+  - id: "CM07"
+    nombre: "Señalización horizontal y vertical reforzada"
+    tipo: "senializacion"
+    descripcion: "Repintado, flechas direccionales, señales de límite de velocidad"
+    costo_estimado: "bajo"
+    efectividad_esperada: "5-15% reducción siniestros"
+    aplicabilidad: ["tramo", "interseccion", "cualquier_tipo"]
+    referencias: ["Manual de Señalización SCT"]
+
+  - id: "CM08"
+    nombre: "Control de velocidad automatizado (fotomultas)"
+    tipo: "control"
+    descripcion: "Radar fijo o móvil con sanción automatizada"
+    costo_estimado: "medio"
+    efectividad_esperada: "20-30% reducción velocidad media, 15-25% siniestros"
+    aplicabilidad: ["tramo", "alto_velocidad", "zona_escolar"]
+    referencias: ["OMS Speed Cameras", "CMF Clearinghouse ID 238"]
+
+  - id: "CM09"
+    nombre: "Extensión de aceras / rebaje de cruces (curb extensions)"
+    tipo: "geometrico"
+    descripcion: "Extensión de la acera en esquinas para reducir distancia de cruce"
+    costo_estimado: "medio"
+    efectividad_esperada: "25-40% reducción atropellos"
+    aplicabilidad: ["interseccion", "alto_peaton", "comercial"]
+    referencias: ["NACTO", "CMF Clearinghouse ID 1722"]
+
+  - id: "CM10"
+    nombre: "Gestión de accesos (access management)"
+    tipo: "geometrico"
+    descripcion: "Consolidación de entradas/salidas, mediano central, carriles de giro"
+    costo_estimado: "alto"
+    efectividad_esperada: "25-35% reducción siniestros en corredores"
+    aplicabilidad: ["corredor", "vialidad_primaria", "comercial"]
+    referencias: ["TRB Access Management Manual", "CMF Clearinghouse ID 247"]
+
+# Distancias de búsqueda para recomendación (metros)
+search_distances:
+  interseccion: 50
+  tramo: 100
+  corredor: 500

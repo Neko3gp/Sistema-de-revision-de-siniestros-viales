@@ -1,0 +1,40 @@
+# Pesos para índices de priorización (aforo_relativo)
+# Cada bloque suma 1.0 (o 100%)
+
+intersection:
+  # Priorización de intersecciones (cruces)
+  siniestros: 0.55
+  severidad: 0.30
+  vulnerables: 0.15   # peatones + motocicletas
+  # Fórmula: 0.55 * rel(siniestros) + 0.30 * rel(severidad) + 0.15 * rel(peatones + motos)
+
+segment:
+  # Priorización de tramos viales
+  siniestros: 0.60
+  severidad: 0.25
+  severidad_km: 0.15
+  # Fórmula: 0.60 * rel(n_todos) + 0.25 * rel(sev_todos) + 0.15 * rel(sev_km_todos)
+
+road:
+  # Priorización de vialidades (agregado por nombre canónico)
+  siniestros: 0.55
+  severidad: 0.30
+  vulnerables: 0.15   # peatones + motocicletas
+  # Fórmula: 0.55 * rel(n_todos) + 0.30 * rel(sev_todos) + 0.15 * rel(n_peaton + n_moto)
+
+zone:
+  # Priorización de zonas calientes (puntos críticos / clusters)
+  siniestros: 0.55
+  severidad: 0.30
+  vulnerables: 0.15   # peatones + ciclistas
+  # Fórmula: 0.55 * rel(n_siniestros) + 0.30 * rel(severidad) + 0.15 * rel(n_peaton_ciclista)
+
+# Índice de severidad por siniestro (valores base)
+severity_weights:
+  fatal: 10
+  herido_grave: 5
+  herido_leve: 2
+  solo_danos: 1
+
+# Niveles de riesgo por severidad_km (Empirical Bayes) - cuantiles
+risk_level_quantiles: [0.0, 0.2, 0.4, 0.6, 0.8, 1.0]

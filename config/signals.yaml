@@ -1,0 +1,79 @@
+# Parámetros para módulo de semáforos (Plan v1, Fase E)
+# Corredores, capacidad, Webster, offsets, apagones
+
+corridors:
+  # Definición de corredores semafóricos principales
+  - id: "CORR01"
+    nombre: "Av. Tecnológico - Av. Universidad"
+    vialidades: ["AV TECNOLOGICO", "AV UNIVERSIDAD"]
+    semaforos_ids: []  # se poblará desde inventario (SRC05)
+    longitud_km: 8.5
+    tipo: "arterial_principal"
+
+  - id: "CORR02"
+    nombre: "Periférico R. Almada"
+    vialidades: ["PERIFERICO R. ALMADA"]
+    semaforos_ids: []
+    longitud_km: 12.3
+    tipo: "periferico"
+
+  - id: "CORR03"
+    nombre: "Av. Homero - Av. Pacheco"
+    vialidades: ["AV HOMERO", "AV PACHECO"]
+    semaforos_ids: []
+    longitud_km: 6.2
+    tipo: "arterial_secundaria"
+
+capacity:
+  # Parámetros de capacidad (HCM 6th ed. adaptado)
+  saturation_flow_rate: 1900    # vphgpl (vehículos/hora/carril)
+  lane_width_adjustment: 1.0    # factor por ancho de carril
+  heavy_vehicle_factor: 0.95    # factor por % pesados
+  grade_factor: 1.0             # factor por pendiente
+  parking_factor: 0.9           # factor por estacionamiento
+  bus_blockage_factor: 0.95     # factor por paradas de autobús
+  area_type: "urban"            # urban / suburban / rural
+
+webster:
+  # Parámetros para cálculo de ciclo óptimo (Webster)
+  lost_time_per_phase: 4        # segundos (amber + all-red)
+  min_cycle_length: 60          # segundos
+  max_cycle_length: 180         # segundos
+  practical_y_factor: 0.9       # factor de saturación práctica
+  # Fórmula: C = (1.5*L + 5) / (1 - Y)  donde L = lost_time_total, Y = sum(y_i)
+
+coordination:
+  # Parámetros de coordinación / offset
+  speed_progression: 40         # km/h velocidad de progresión objetivo
+  offset_tolerance: 5           # segundos tolerancia offset
+  reference_point: "upstream"   # punto de referencia: upstream / downstream / midpoint
+  # Offset = (distancia / velocidad_progresion) * 3.6 + reference_adjustment
+
+phasing:
+  # Fases estándar por tipo de intersección
+  standard_phases:
+    - name: "Eje principal"
+      movements: ["through", "left"]
+      min_green: 15
+      max_green: 60
+    - name: "Eje transversal"
+      movements: ["through", "left"]
+      min_green: 15
+      max_green: 45
+    - name: "Peatonal exclusivo"
+      movements: ["pedestrian"]
+      min_green: 10
+      max_green: 30
+
+outage_analysis:
+  # Análisis de apagones / fallas
+  outage_threshold_hours: 2     # mínimo horas para considerar apagón significativo
+  comparison_window_days: 7     # ventana antes/después para comparar siniestralidad
+  severity_weight: 1.5          # peso extra para siniestros durante apagón
+  min_crashes_for_significance: 3  # mínimo siniestros para prueba estadística
+
+# Distancias de influencia de semáforo (metros)
+influence_distance:
+  upstream: 150
+  downstream: 100
+  lateral: 50

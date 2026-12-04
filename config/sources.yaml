@@ -1,0 +1,146 @@
+# Registro de fuentes externas (Plan v1, Fase B)
+# Cada fuente debe tener: nombre, tipo, descripcion, url/acceso, frecuencia_actualizacion,
+# columnas_clave, cobertura_espacial, cobertura_temporal, calidad, notas
+
+sources:
+  - id: "SRC01"
+    nombre: "INEGI - Anuario Estadístico de Colisiones en Vías Federales"
+    tipo: "oficial"
+    descripcion: "Registros oficiales de siniestros viales con georreferenciación"
+    acceso: "https://www.inegi.org.mx/temas/colisiones/"
+    frecuencia_actualizacion: "anual"
+    columnas_clave:
+      - id
+      - fecha
+      - latitud
+      - longitud
+      - tipo_accidente
+      - causa
+      - lesionados
+      - muertos
+      - vehiculos_involucrados
+    cobertura_espacial: "Chihuahua (vías federales y urbanas)"
+    cobertura_temporal: "2019-2024"
+    calidad: "alta"
+    notas: "Fuente principal del proyecto. Requiere limpieza de coordenadas y normalización de calles."
+
+  - id: "SRC02"
+    nombre: "INEGI - Marco Geoestadístico Nacional (MGN)"
+    tipo: "oficial"
+    descripcion: "Capas de manzanas, localidades, vialidades, AGEB"
+    acceso: "https://www.inegi.org.mx/temas/mgn/"
+    frecuencia_actualizacion: "anual"
+    columnas_clave:
+      - cvegeo
+      - nomgeo
+      - geometry
+    cobertura_espacial: "Nacional"
+    cobertura_temporal: "2020, 2024"
+    calidad: "alta"
+    notas: "Útil para join espacial y contextualización socioeconómica."
+
+  - id: "SRC03"
+    nombre: "OpenStreetMap - Red vial"
+    tipo: "colaborativa"
+    descripcion: "Red vial detallada con jerarquía, nombres, límites de velocidad"
+    acceso: "https://download.geofabrik.de/north-america/mexico.html"
+    frecuencia_actualizacion: "continua (extractos diarios)"
+    columnas_clave:
+      - highway
+      - name
+      - maxspeed
+      - lanes
+      - oneway
+      - geometry
+    cobertura_espacial: "Chihuahua completo"
+    cobertura_temporal: "actual"
+    calidad: "media-alta"
+    notas: "Complemento a red vial oficial. Jerarquía OSM != jerarquía oficial."
+
+  - id: "SRC04"
+    nombre: "Aforos vehiculares (SICT / Municipio)"
+    tipo: "oficial"
+    descripcion: "Conteos vehiculares en estaciones fijas y temporales"
+    acceso: "pendiente_gestion"
+    frecuencia_actualizacion: "variable"
+    columnas_clave:
+      - estacion_id
+      - ubicacion
+      - fecha_hora
+      - volumen_hora
+      - tipo_vehiculo
+      - sentido
+    cobertura_espacial: "Puntos específicos en corredores principales"
+    cobertura_temporal: "2019-2024 (discontinuo)"
+    calidad: "media"
+    notas: "Crítico para validar 'aforo_relativo'. Gestionar acceso con SICT/IMIP."
+
+  - id: "SRC05"
+    nombre: "Inventario de semáforos (Municipio / IMIP)"
+    tipo: "oficial"
+    descripcion: "Ubicación, tipo, control, coordenadas de semáforos"
+    acceso: "pendiente_gestion"
+    frecuencia_actualizacion: "anual"
+    columnas_clave:
+      - id_semaforo
+      - latitud
+      - longitud
+      - tipo_control
+      - ciclos
+      - coordinado
+    cobertura_espacial: "Chihuahua urbano"
+    cobertura_temporal: "actual"
+    calidad: "alta"
+    notas: "Requerido para Fase E (módulo de semáforos)."
+
+  - id: "SRC06"
+    nombre: "Bitácora de apagones / fallas de semáforos"
+    tipo: "operacional"
+    descripcion: "Registro histórico de fallas, apagones, mantenimiento"
+    acceso: "pendiente_gestion"
+    frecuencia_actualizacion: "continua"
+    columnas_clave:
+      - id_semaforo
+      - fecha_inicio
+      - fecha_fin
+      - tipo_falla
+      - causa
+    cobertura_espacial: "Semáforos inventariados"
+    cobertura_temporal: "2019-2024"
+    calidad: "media"
+    notas: "Permite correlacionar fallas con picos de siniestralidad (Fase E)."
+
+  - id: "SRC07"
+    nombre: "Datos climáticos (NASA POWER / SMN)"
+    tipo: "satélite"
+    descripcion: "Precipitación, temperatura, viento por celda 0.5°x0.5°"
+    acceso: "https://power.larc.nasa.gov/"
+    frecuencia_actualizacion: "diaria"
+    columnas_clave:
+      - fecha
+      - lat
+      - lon
+      - precipitation
+      - temperature_max
+      - windspeed_max
+    cobertura_espacial: "Global (resolución ~50 km)"
+    cobertura_temporal: "1980-presente"
+    calidad: "media"
+    notas: "Ya integrado en siniestros_asignados.gpkg (precipitation_sum, etc.)."
+
+  - id: "SRC08"
+    nombre: "Población y empleo (Censo 2020, DENUE)"
+    tipo: "oficial"
+    descripcion: "Población por AGEB, unidades económicas por sector"
+    acceso: "https://www.inegi.org.mx/temas/denue/"
+    frecuencia_actualizacion: "censo 2020, DENUE trimestral"
+    columnas_clave:
+      - cve_ageb
+      - poblacion
+      - viviendas
+      - unidades_economicas
+      - sector
+    cobertura_espacial: "Chihuahua urbano"
+    cobertura_temporal: "2020 (censo), actual (DENUE)"
+    calidad: "alta"
+    notas: "Para exposición y modelos predictivos (Fase B)."
