@@ -1,4 +1,4 @@
-# Pesos para índices de priorización (aforo_relativo)
+# Pesos para índices de priorización (indice_prioridad)
 # Cada bloque suma 1.0 (o 100%)
 
 intersection:

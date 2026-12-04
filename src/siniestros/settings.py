@@ -102,6 +102,7 @@ class Settings:
         self._countermeasures = None
         self._sources = None
         self._signals = None
+        self._economics = None
 
     @property
     def scoring(self) -> dict[str, Any]:
@@ -126,6 +127,12 @@ class Settings:
         if self._signals is None:
             self._signals = _load_yaml("signals.yaml")
         return self._signals
+
+    @property
+    def economics(self) -> dict[str, Any]:
+        if self._economics is None:
+            self._economics = _load_yaml("economics.yaml")
+        return self._economics
 
     # Aliases de rutas comunes
     @property
@@ -190,7 +197,7 @@ class Settings:
     def reload(self) -> None:
         """Recarga toda la configuración (útil en tests)."""
         _load_yaml.cache_clear()
-        self._scoring = self._countermeasures = self._sources = self._signals = None
+        self._scoring = self._countermeasures = self._sources = self._signals = self._economics = None
         self._init()
 
 

@@ -19,8 +19,14 @@ def _get_settings() -> Settings:
 
 def load_data(
     settings_obj: Settings | None = None,
+    deduplicate: bool = True,
 ) -> tuple[gpd.GeoDataFrame, gpd.GeoDataFrame, gpd.GeoDataFrame]:
     """Carga los tres GeoPackage procesados.
+
+    Args:
+        settings_obj: Configuración opcional.
+        deduplicate: Si True, elimina filas duplicadas por fecha+hora+lugar+calles
+            antes de devolver los accidentes. No modifica los archivos fuente.
 
     Returns:
         Tupla (accidents, segments, points) como GeoDataFrames.
@@ -29,6 +35,12 @@ def load_data(
     accidents = gpd.read_file(s.accidents_path)
     segments = gpd.read_file(s.segments_path)
     points = gpd.read_file(s.points_path)
+
+    if deduplicate:
+        from ..quality import deduplicate_accidents
+
+        accidents, _stats = deduplicate_accidents(accidents, settings_obj=s)
+
     return accidents, segments, points
 
 

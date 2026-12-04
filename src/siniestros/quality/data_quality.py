@@ -17,34 +17,119 @@ def _get_settings() -> Settings:
     return settings
 
 
+def _duplicate_event_key(accidents: pd.DataFrame) -> list[str]:
+    """Clave de evento duplicado con las columnas disponibles.
+
+    La fecha completa es obligatoria para no marcar como duplicados siniestros
+    distintos que solo comparten año/hora/lugar. Se prefiere `fecha`; si no
+    existe se usa `fecha_dt` y, en último instancia, año/mes/día.
+    """
+    if "fecha" in accidents.columns:
+        date_cols = ["fecha"]
+    elif "fecha_dt" in accidents.columns:
+        date_cols = ["fecha_dt"]
+    else:
+        date_cols = [c for c in ["año", "mes", "dia"] if c in accidents.columns]
+
+    detail_cols = [
+        c
+        for c in ["hora", "minutos", "latitud", "longitud", "calle1_norm", "calle2_norm"]
+        if c in accidents.columns
+    ]
+    return date_cols + detail_cols
+
+
+def check_duplicate_ids(accidents: pd.DataFrame) -> dict:
+    """Verifica la unicidad real de `id_unico` (PK)."""
+    if "id_unico" not in accidents.columns:
+        return {"n_duplicate_ids": 0, "n_rows_with_duplicate_id": 0}
+    mask = accidents.duplicated(subset=["id_unico"], keep=False)
+    return {
+        "n_duplicate_ids": int(accidents.loc[mask, "id_unico"].nunique()),
+        "n_rows_with_duplicate_id": int(mask.sum()),
+    }
+
+
+def duplicate_event_stats(
+    accidents: gpd.GeoDataFrame,
+    settings_obj: Settings | None = None,
+) -> dict:
+    """Estadísticas de eventos duplicados según la clave fecha+hora+lugar+calles."""
+    settings_obj or _get_settings()
+    key = _duplicate_event_key(accidents)
+    n_before = int(len(accidents))
+    stats = {
+        "key": key,
+        "n_rows_before": n_before,
+        "n_rows_after": n_before,
+        "n_rows_to_drop": 0,
+        "n_duplicate_groups": 0,
+        "removed_by_year": {},
+    }
+    if n_before == 0 or not key:
+        return stats
+
+    ordered = accidents.sort_values("id_unico") if "id_unico" in accidents.columns else accidents
+    drop_mask = ordered.duplicated(subset=key, keep="first")
+    stats["n_rows_to_drop"] = int(drop_mask.sum())
+    stats["n_rows_after"] = n_before - stats["n_rows_to_drop"]
+
+    if stats["n_rows_to_drop"]:
+        in_groups = ordered[ordered.duplicated(subset=key, keep=False)]
+        stats["n_duplicate_groups"] = int(in_groups.groupby(key, dropna=False).ngroups)
+        if "año" in ordered.columns:
+            removed = ordered.loc[drop_mask, "año"]
+            stats["removed_by_year"] = {
+                str(int(year)): int(count)
+                for year, count in removed.value_counts().sort_index().items()
+            }
+    return stats
+
+
+def deduplicate_accidents(
+    accidents: gpd.GeoDataFrame,
+    settings_obj: Settings | None = None,
+) -> tuple[gpd.GeoDataFrame, dict]:
+    """Elimina duplicados de evento conservando la primera ocurrencia.
+
+    Un duplicado es una fila con la misma fecha, hora, minutos, coordenadas y
+    calles normalizadas que otra ya vista (mismo evento capturado dos veces con
+    distinto `id_unico`). No modifica los archivos fuente.
+
+    Returns:
+        Tupla (GeoDataFrame sin duplicados, estadísticas de la deduplicación).
+    """
+    stats = duplicate_event_stats(accidents, settings_obj)
+    if stats["n_rows_to_drop"] == 0:
+        return accidents.copy(), stats
+
+    key = stats["key"]
+    ordered = accidents.sort_values("id_unico") if "id_unico" in accidents.columns else accidents
+    cleaned = ordered.loc[~ordered.duplicated(subset=key, keep="first")].copy()
+    return cleaned.reset_index(drop=True), stats
+
+
 def detect_duplicate_accidents(
     accidents: gpd.GeoDataFrame,
     settings_obj: Settings | None = None,
 ) -> pd.DataFrame:
-    """Detecta posibles duplicados en siniestros.
+    """Detecta eventos duplicados por fecha + hora + coordenadas + calles.
 
-    Criterios:
-    - Mismo `id_unico` (PK)
-    - Mismas coordenadas + mismo año + misma hora + misma calle1/calle2
+    La PK (`id_unico`) se revisa por separado con `check_duplicate_ids`, porque
+    es única en la fuente y no detecta el mismo evento capturado dos veces.
 
     Returns:
-        DataFrame con filas duplicadas (incluyendo la primera ocurrencia).
+        DataFrame con todas las filas que pertenecen a un grupo duplicado.
     """
     settings_obj or _get_settings()
-
-    # Duplicados exactos por PK
-    dup_pk = accidents[accidents.duplicated(subset=["id_unico"], keep=False)]
-
-    # Duplicados por coordenadas + tiempo + calles (geocodificación apilada potencial)
-    coords_cols = ["latitud", "longitud", "año", "hora", "minutos", "calle1_norm", "calle2_norm"]
-    available = [c for c in coords_cols if c in accidents.columns]
-    dup_geo = pd.DataFrame()
-    if len(available) >= 4:
-        dup_geo = accidents[accidents.duplicated(subset=available, keep=False)]
-
-    # Combinar
-    dup_all = pd.concat([dup_pk, dup_geo]).drop_duplicates(subset=["id_unico"])
-    return dup_all.sort_values("id_unico").reset_index(drop=True)
+    key = _duplicate_event_key(accidents)
+    if not key or len(accidents) == 0:
+        return accidents.iloc[0:0].reset_index(drop=True)
+    mask = accidents.duplicated(subset=key, keep=False)
+    duplicates = accidents.loc[mask].copy()
+    if "id_unico" in duplicates.columns:
+        duplicates = duplicates.sort_values(key + ["id_unico"])
+    return duplicates.reset_index(drop=True)
 
 
 def detect_stacked_points(
@@ -191,28 +276,31 @@ def check_severity_consistency(
 ) -> dict:
     """Verifica consistencia entre `clase` e `indice_severidad`.
 
+    Rangos esperados por etiqueta real de `clase`:
+    - "Sólo daños": 1
+    - "No fatal": 3–5
+    - "Fatal": 10–12
+
     Returns:
         Dict con inconsistencias detectadas.
     """
-    # Mapeo esperado
     expected = {
-        "Fatal": 10,
-        "Lesionados": 5,  # o 2 para leves, pero no distinguimos aquí
-        "Solo daños": 1,
+        "Sólo daños": (1, 1),
+        "No fatal": (3, 5),
+        "Fatal": (10, 12),
     }
 
     inconsistencies = []
-    for clase, expected_sev in expected.items():
+    for clase, (sev_min, sev_max) in expected.items():
         mask = accidents["clase"] == clase
         if mask.any():
             actual = accidents.loc[mask, "indice_severidad"]
-            # Permitir pequeña tolerancia
-            mismatched = actual[(actual - expected_sev).abs() > 0.5]
+            mismatched = actual[(actual < sev_min) | (actual > sev_max)]
             if len(mismatched) > 0:
                 inconsistencies.append({
                     "clase": clase,
-                    "expected_severidad": expected_sev,
-                    "n_mismatched": len(mismatched),
+                    "expected_severidad_range": f"{sev_min}-{sev_max}",
+                    "n_mismatched": int(len(mismatched)),
                     "example_values": mismatched.unique()[:5].tolist(),
                 })
 
@@ -233,7 +321,8 @@ def run_quality_checks(
 
     report = {
         "duplicates": {
-            "n_duplicates_pk": int(detect_duplicate_accidents(accidents, s)["id_unico"].nunique()),
+            **check_duplicate_ids(accidents),
+            **duplicate_event_stats(accidents, s),
         },
         "stacked_points": {
             "n_groups": 0,

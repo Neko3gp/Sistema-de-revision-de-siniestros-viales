@@ -69,7 +69,7 @@ def intersection_ranking(
             geometry=("geometry", lambda values: values.union_all().centroid),
         )
     )
-    result["aforo_relativo"] = (
+    result["indice_prioridad"] = (
         w_sin * _relative_index(result["siniestros"])
         + w_sev * _relative_index(result["severidad"])
         + w_vul * _relative_index(result["peatones"] + result["motocicletas"])
@@ -88,7 +88,7 @@ def segment_ranking(
     w_sev_km = weights.get("severidad_km", 0.15)
 
     result = segments.copy()
-    result["aforo_relativo"] = (
+    result["indice_prioridad"] = (
         w_sin * _relative_index(result["n_todos"])
         + w_sev * _relative_index(result["sev_todos"])
         + w_sev_km * _relative_index(result["sev_km_todos"])
@@ -121,7 +121,7 @@ def road_ranking(
     data["vialidad_canon"] = data["vialidad_canon"].map(_safe_text)
     data = data[data["vialidad_canon"] != ""]
     result = data.groupby("vialidad_canon", as_index=False).sum(numeric_only=True)
-    result["aforo_relativo"] = (
+    result["indice_prioridad"] = (
         w_sin * _relative_index(result["n_todos"])
         + w_sev * _relative_index(result["sev_todos"])
         + w_vul * _relative_index(result["n_peaton"] + result["n_moto"])
@@ -140,7 +140,7 @@ def zone_ranking(
     w_vul = weights.get("vulnerables", 0.15)
 
     result = points.copy()
-    result["aforo_relativo"] = (
+    result["indice_prioridad"] = (
         w_sin * _relative_index(result["n_siniestros"])
         + w_sev * _relative_index(result["severidad"])
         + w_vul * _relative_index(result["n_peaton_ciclista"])

@@ -65,7 +65,7 @@ def cmd_run(args: argparse.Namespace) -> int:
     metadata = {
         "version": "1.0",
         "descripcion": "Extractos analíticos para revisión y futura modelación predictiva.",
-        "aforo_relativo": "Índice proxy 0-100; no representa vehículos observados.",
+        "indice_prioridad": "Índice proxy 0-100; no representa vehículos observados.",
         "fuentes": {
             "siniestros": str(s.accidents_path.relative_to(s.root)),
             "red_vial": str(s.segments_path.relative_to(s.root)),
@@ -116,7 +116,8 @@ def cmd_quality(args: argparse.Namespace) -> int:
     s.ensure_dirs()
 
     logging.info("Cargando datos para chequeos de calidad...")
-    accidents, segments, points = load_data(s)
+    # Cargar sin deduplicar para poder reportar los duplicados detectados.
+    accidents, segments, points = load_data(s, deduplicate=False)
 
     logging.info("Ejecutando chequeos de calidad...")
     report = run_quality_checks(accidents, segments, points, s)
@@ -129,7 +130,11 @@ def cmd_quality(args: argparse.Namespace) -> int:
     # Log resumen
     logging.info("=== RESUMEN CALIDAD ===")
     logging.info("Total siniestros: %d", report["summary"]["total_accidents"])
-    logging.info("Duplicados (PK): %d", report["duplicates"]["n_duplicates_pk"])
+    dups = report["duplicates"]
+    logging.info("Duplicados de evento (filas a eliminar): %d", dups.get("n_rows_to_drop", 0))
+    logging.info("Grupos duplicados detectados: %d", dups.get("n_duplicate_groups", 0))
+    logging.info("IDs duplicados (PK): %d", dups.get("n_duplicate_ids", 0))
+    logging.info("Filas con ID duplicado: %d", dups.get("n_rows_with_duplicate_id", 0))
     logging.info("Grupos puntos apilados: %d (max apilados: %d, %.1f%%)",
                  report["stacked_points"]["n_groups"],
                  report["stacked_points"]["max_stacked"],
@@ -183,9 +188,18 @@ def cmd_recommend(args: argparse.Namespace) -> int:
     logging.info("Calculando distancias a infraestructura...")
     patterns = calculate_all_distances(patterns, s)
 
+    # Anos observados para anualizar los siniestros prevenidos
+    if "año" in accidents.columns:
+        years_observed = float(accidents["año"].max() - accidents["año"].min() + 1)
+    else:
+        years_observed = 1.0
+    logging.info("Anos observados: %.1f", years_observed)
+
     # Generar ranking de recomendaciones
     logging.info("Generando ranking de recomendaciones...")
-    recommendations = rank_recommendations(patterns, s, top_n=args.top_n)
+    recommendations = rank_recommendations(
+        patterns, s, top_n=args.top_n, years_observed=years_observed
+    )
 
     # Exportar resultados
     output_dir = s.outputs_dir / "recommendations"

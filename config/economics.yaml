@@ -1,0 +1,22 @@
+# Parametros economicos para estimacion de impacto (Plan v1, Fase C)
+# Opcional: activar con economics.enabled: true para calcular costo, beneficio y BCR.
+# Por defecto (enabled: false) el ranking usa siniestros prevenibles por año;
+# costo, beneficio y BCR no se calculan y se dejan vacios en el CSV de salida.
+
+economics:
+  enabled: false
+
+  # Valor estadistico de vida (MXN) - referencia ilustrativa, no calibrada a Chihuahua
+  vsl_mxn: 50000000
+
+  # Costo estimado por herido (MXN) - referencia ilustrativa
+  costo_herido_mxn: 5000000
+
+  # Costo por siniestro material (MXN) - referencia ilustrativa
+  costo_siniestro_material_mxn: 100000
+
+  # Mapeo cualitativo -> cuantitativo (MXN), usado solo si enabled: true
+  cost_map_mxn:
+    bajo: 50000
+    medio: 500000
+    alto: 5000000

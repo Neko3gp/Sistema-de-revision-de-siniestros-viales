@@ -73,7 +73,7 @@ sources:
     cobertura_espacial: "Puntos específicos en corredores principales"
     cobertura_temporal: "2019-2024 (discontinuo)"
     calidad: "media"
-    notas: "Crítico para validar 'aforo_relativo'. Gestionar acceso con SICT/IMIP."
+    notas: "Crítico para validar 'indice_prioridad'. Gestionar acceso con SICT/IMIP."
 
   - id: "SRC05"
     nombre: "Inventario de semáforos (Municipio / IMIP)"

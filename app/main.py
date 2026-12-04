@@ -83,7 +83,7 @@ metrics[2].metric("Puntos críticos", f"{len(points):,}")
 metrics[3].metric("Elementos en ranking", f"{len(ranking):,}")
 
 st.info(
-    "El campo «aforo relativo» es un proxy estadístico basado en siniestros, severidad y usuarios vulnerables. "
+    "El campo «índice de prioridad» es un proxy estadístico basado en siniestros, severidad y usuarios vulnerables. "
     "No sustituye un conteo vehicular de campo."
 )
 
