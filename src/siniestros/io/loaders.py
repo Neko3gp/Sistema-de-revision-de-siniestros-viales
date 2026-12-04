@@ -105,3 +105,18 @@ def write_json(
     target = s.reports_dir / f"{name}.json"
     target.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
     return target
+
+
+def write_csv_outputs(
+    df: pd.DataFrame,
+    name: str,
+    settings_obj: Settings | None = None,
+    subdir: str = "",
+) -> Path:
+    """Escribe un DataFrame a CSV en outputs/ o subdirectorio."""
+    s = settings_obj or _get_settings()
+    base = s.outputs_dir if not subdir else s.outputs_dir / subdir
+    base.mkdir(parents=True, exist_ok=True)
+    target = base / f"{name}.csv"
+    df.to_csv(target, index=False, encoding="utf-8")
+    return target

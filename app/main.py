@@ -32,7 +32,7 @@ with st.sidebar:
 
     report_pdf = settings.reports_dir / "reporte_intersecciones_historico.pdf"
     report_html = settings.reports_dir / "reporte_intersecciones_historico.html"
-    map_path = settings.outputs_dir / "mapa_siniestralidad_chihuahua.html"
+    map_path = settings.outputs_dir / "mapa" / "mapa_siniestralidad_chihuahua.html"
 
     if report_pdf.exists():
         st.download_button(

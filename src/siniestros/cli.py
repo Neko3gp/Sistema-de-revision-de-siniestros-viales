@@ -149,13 +149,183 @@ def cmd_quality(args: argparse.Namespace) -> int:
 
 def cmd_recommend(args: argparse.Namespace) -> int:
     """Genera recomendaciones de contramedidas (Plan v1, Fase C)."""
-    logging.info("Recomendaciones no implementadas aún (Plan v1 Fase C).")
+    from .io.loaders import load_data, write_csv_outputs
+    from .recommend import (
+        calculate_all_distances,
+        classify_pattern_type,
+        detect_crash_patterns,
+        rank_recommendations,
+    )
+
+    s = _get_settings()
+    s.ensure_dirs()
+
+    logging.info("Cargando datos para recomendaciones...")
+    accidents, segments, points = load_data(s)
+
+    logging.info("Detectando patrones de siniestralidad...")
+    patterns = detect_crash_patterns(
+        accidents,
+        min_crashes=args.min_crashes,
+        time_window_hours=args.time_window,
+        distance_m=args.distance,
+        settings_obj=s,
+    )
+
+    if len(patterns) == 0:
+        logging.warning("No se detectaron patrones con los parámetros dados.")
+        return 0
+
+    # Clasificar tipo de patrón
+    patterns["pattern_type"] = patterns.apply(classify_pattern_type, axis=1)
+
+    # Calcular distancias a infraestructura
+    logging.info("Calculando distancias a infraestructura...")
+    patterns = calculate_all_distances(patterns, s)
+
+    # Generar ranking de recomendaciones
+    logging.info("Generando ranking de recomendaciones...")
+    recommendations = rank_recommendations(patterns, s, top_n=args.top_n)
+
+    # Exportar resultados
+    output_dir = s.outputs_dir / "recommendations"
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    patterns_path = output_dir / "detected_patterns.gpkg"
+    patterns.to_file(patterns_path, driver="GPKG")
+    logging.info("Patrones guardados: %s", patterns_path)
+
+    recs_path = output_dir / "recommendations_ranking.csv"
+    write_csv_outputs(recommendations, "recommendations_ranking", s, subdir="recommendations")
+    logging.info("Recomendaciones guardadas: %s", recs_path)
+
+    # Resumen por tipo de patrón
+    summary = patterns.groupby("pattern_type").agg(
+        n_patterns=("pattern_id", "count"),
+        total_crashes=("n_crashes", "sum"),
+        avg_severity=("severidad_promedio", "mean"),
+    ).reset_index()
+    summary_path = output_dir / "patterns_summary.csv"
+    write_csv_outputs(summary, "patterns_summary", s, subdir="recommendations")
+    logging.info("Resumen de patrones: %s", summary_path)
+
+    # Log resumen
+    logging.info("=== RESUMEN RECOMENDACIONES ===")
+    logging.info("Patrones detectados: %d", len(patterns))
+    logging.info("  Por tipo: %s", patterns["pattern_type"].value_counts().to_dict())
+    logging.info("Top %d recomendaciones generadas", len(recommendations))
+
+    return 0
+
+
+def cmd_train(args: argparse.Namespace) -> int:
+    """Entrena modelo predictivo (Plan v1, Fase B4)."""
+    from .io.loaders import load_data
+    from .model import run_training_pipeline
+
+    s = _get_settings()
+    s.ensure_dirs()
+
+    logging.info("Cargando datos para entrenamiento...")
+    accidents, segments, points = load_data(s)
+
+    logging.info("Ejecutando pipeline de entrenamiento...")
+    summary = run_training_pipeline(
+        accidents=accidents,
+        segments=segments,
+        points=points,
+        settings_obj=s,
+        target_column=args.target,
+        test_size=args.test_size,
+    )
+
+    logging.info("Entrenamiento completado.")
+    logging.info(f"Mejor modelo: {summary['best_model']}")
+    logging.info(f"RMSE: {summary['best_metrics']['rmse']:.4f}, R2: {summary['best_metrics']['r2']:.4f}")
+
+    return 0
+
+
+def cmd_hotspots(args: argparse.Namespace) -> int:
+    """Genera capa de hotspots Gi* (Plan v1, Fase A2)."""
+    from .analytics.hotspots import generate_hotspots_layer
+    from .io.loaders import load_data
+
+    s = _get_settings()
+    s.ensure_dirs()
+
+    logging.info("Cargando datos para hotspots Gi*...")
+    accidents, _, _ = load_data(s)
+
+    logging.info("Calculando hotspots Gi* (esto puede tardar varios minutos)...")
+    generate_hotspots_layer(
+        accidents=accidents,
+        settings_obj=s,
+        cell_size_m=args.cell_size,
+        permutations=args.permutations,
+    )
+
+    logging.info("Hotspots Gi* generados: %s", s.hotspots_path)
     return 0
 
 
 def cmd_signals(args: argparse.Namespace) -> int:
     """Análisis de semáforos y corredores (Plan v1, Fase E)."""
-    logging.info("Módulo de semáforos no implementado aún (Plan v1 Fase E).")
+    from .io.loaders import load_data
+    from .signals import run_signal_analysis
+
+    s = _get_settings()
+    s.ensure_dirs()
+
+    logging.info("Cargando datos para análisis de semáforos...")
+    accidents, segments, points = load_data(s)
+
+    # Cargar semáforos si existen
+    signals_path = s.external_dir / "semaforos.gpkg"
+    signals_gdf = None
+    if signals_path.exists():
+        import geopandas as gpd
+        signals_gdf = gpd.read_file(signals_path)
+        logging.info(f"Semáforos cargados: {len(signals_gdf)}")
+    else:
+        logging.warning("No se encontró semaforos.gpkg en data/external/")
+
+    # Cargar cruces peatonales si existen
+    crossings_path = s.external_dir / "cruces_peatonales.gpkg"
+    crossings_gdf = None
+    if crossings_path.exists():
+        import geopandas as gpd
+        crossings_gdf = gpd.read_file(crossings_path)
+        logging.info(f"Cruces peatonales cargados: {len(crossings_gdf)}")
+
+    # Cargar log de apagones si existe
+    outage_log = None
+    outage_path = s.external_dir / "apagones_semaforos.csv"
+    if outage_path.exists():
+        import pandas as pd
+        outage_log = pd.read_csv(outage_path)
+        logging.info(f"Log de apagones cargado: {len(outage_log)} registros")
+
+    logging.info("Ejecutando análisis de semáforos...")
+    results = run_signal_analysis(
+        accidents=accidents,
+        segments=segments,
+        signals_gdf=signals_gdf,
+        outage_log=outage_log,
+        crossings_gdf=crossings_gdf,
+        settings_obj=s,
+    )
+
+    logging.info("Análisis de semáforos completado.")
+    if "capacity" in results:
+        logging.info(f"Análisis de capacidad: {len(results['capacity'])} tramos")
+    if "corridors" in results:
+        logging.info(f"Corredores semafóricos: {len(results['corridors'])}")
+    if "outages" in results:
+        logging.info(f"Apagones analizados: {len(results['outages'])}")
+    if "vial_corridors" in results:
+        logging.info(f"Corredores viales: {len(results['vial_corridors'])}")
+
     return 0
 
 
@@ -183,7 +353,24 @@ def main(argv: list[str] | None = None) -> int:
     subparsers.add_parser("map", help="Genera solo el mapa interactivo").set_defaults(func=cmd_map)
     subparsers.add_parser("report", help="Genera solo el reporte de intersecciones").set_defaults(func=cmd_report)
     subparsers.add_parser("quality", help="Chequeos de calidad de datos (Fase A1)").set_defaults(func=cmd_quality)
-    subparsers.add_parser("recommend", help="Recomendaciones de contramedidas (Fase C)").set_defaults(func=cmd_recommend)
+
+    hotspots_parser = subparsers.add_parser("hotspots", help="Genera hotspots Gi* (Fase A2)")
+    hotspots_parser.add_argument("--cell-size", type=int, default=500, help="Tamaño de celda hexagonal en metros (default: 500)")
+    hotspots_parser.add_argument("--permutations", type=int, default=999, help="Permutaciones para p-valor (default: 999)")
+    hotspots_parser.set_defaults(func=cmd_hotspots)
+
+    recommend_parser = subparsers.add_parser("recommend", help="Recomendaciones de contramedidas (Fase C)")
+    recommend_parser.add_argument("--min-crashes", type=int, default=3, help="Mínimo siniestros para patrón (default: 3)")
+    recommend_parser.add_argument("--time-window", type=int, default=2, help="Ventana temporal en horas (default: 2)")
+    recommend_parser.add_argument("--distance", type=int, default=50, help="Distancia espacial en metros (default: 50)")
+    recommend_parser.add_argument("--top-n", type=int, default=10, help="Top N recomendaciones (default: 10)")
+    recommend_parser.set_defaults(func=cmd_recommend)
+
+    train_parser = subparsers.add_parser("train", help="Entrena modelo predictivo (Fase B4)")
+    train_parser.add_argument("--target", default="indice_severidad", help="Columna objetivo (default: indice_severidad)")
+    train_parser.add_argument("--test-size", type=float, default=0.2, help="Proporción de test (default: 0.2)")
+    train_parser.set_defaults(func=cmd_train)
+
     subparsers.add_parser("signals", help="Análisis de semáforos y corredores (Fase E)").set_defaults(func=cmd_signals)
 
     args = parser.parse_args(argv)

@@ -57,7 +57,7 @@ def build_map(settings_obj: Settings | None = None, output_path: Path | None = N
     s = settings_obj or _get_settings()
 
     if output_path is None:
-        output_path = s.outputs_dir / "mapa_siniestralidad_chihuahua.html"
+        output_path = s.outputs_dir / "mapa" / "mapa_siniestralidad_chihuahua.html"
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
