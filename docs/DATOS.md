@@ -90,12 +90,12 @@
 
 | Archivo | Filas | Columnas clave |
 |---------|-------|----------------|
-| `top_50_intersecciones.csv` | 50 | `cruce`, `siniestros`, `severidad`, `aforo_relativo`, `geometry` |
-| `top_50_tramos.csv` | 50 | `id_tramo`, `vialidad_canon`, `n_todos`, `sev_todos`, `aforo_relativo`, `geometry` |
-| `top_50_vialidades.csv` | 50 | `vialidad_canon`, `n_todos`, `sev_todos`, `aforo_relativo` |
-| `top_50_zonas.csv` | 50 | `cluster`, `n_siniestros`, `severidad`, `aforo_relativo`, `geometry` |
+| `top_50_intersecciones.csv` | 50 | `cruce`, `siniestros`, `severidad`, `indice_prioridad`, `geometry` |
+| `top_50_tramos.csv` | 50 | `id_tramo`, `vialidad_canon`, `n_todos`, `sev_todos`, `indice_prioridad`, `geometry` |
+| `top_50_vialidades.csv` | 50 | `vialidad_canon`, `n_todos`, `sev_todos`, `indice_prioridad` |
+| `top_50_zonas.csv` | 50 | `cluster`, `n_siniestros`, `severidad`, `indice_prioridad`, `geometry` |
 
-**`aforo_relativo`**: Índice 0–100 (min-max ponderado). Ver `config/scoring.yaml` para pesos.
+**`indice_prioridad`**: Índice 0–100 (min-max ponderado). Ver `config/scoring.yaml` para pesos.
 
 ---
 
@@ -114,7 +114,7 @@
 {
   "version": "1.0",
   "descripcion": "Extractos analíticos para revisión y futura modelación predictiva.",
-  "aforo_relativo": "Índice proxy 0-100; no representa vehículos observados.",
+  "indice_prioridad": "Índice proxy 0-100; no representa vehículos observados.",
   "fuentes": { "siniestros": "...", "red_vial": "..." },
   "salidas_parquet": [ "data/processed/siniestros_modelo.parquet", ... ]
 }

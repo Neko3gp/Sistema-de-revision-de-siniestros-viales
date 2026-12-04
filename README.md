@@ -9,6 +9,7 @@ Aplicación para explorar la siniestralidad vial de Chihuahua, generar rankings 
 ```
 sistema-de-revision-de-siniestros-viales/
 ├── README.md                      # Este archivo
+├── start.sh                       # Lanzador mínimo de Streamlit (mapa interactivo)
 ├── pyproject.toml                 # Metadatos, dependencias, tooling (ruff, pytest)
 ├── Makefile                       # make install|run|map|app|test|lint|clean
 ├── .env.example                   # Variables de entorno opcionales
@@ -16,8 +17,9 @@ sistema-de-revision-de-siniestros-viales/
 │
 ├── config/                        # Configuración declarativa (YAML)
 │   ├── settings.yaml              # Rutas, CRS, periodos, top-N, archivos de entrada
-│   ├── scoring.yaml               # Pesos del índice de priorización (aforo_relativo)
+│   ├── scoring.yaml               # Pesos del índice de priorización (indice_prioridad)
 │   ├── countermeasures.yaml       # Catálogo de contramedidas (Fase C)
+│   ├── economics.yaml             # Parámetros costo/VSL/BCR (opt-in, apagado por defecto)
 │   ├── sources.yaml               # Registro de fuentes externas (Fase B)
 │   └── signals.yaml               # Parámetros de semáforos/corredores (Fase E)
 │
@@ -31,14 +33,19 @@ sistema-de-revision-de-siniestros-viales/
 │   ├── __main__.py                # python -m siniestros ...
 │   ├── cli.py                     # Subcomandos: run | map | report | quality | recommend | signals
 │   ├── settings.py                # Carga YAML, rutas pathlib, singleton Settings
-│   ├── io/loaders.py              # load_data(), write_parquet/csv/json
+│   ├── io/loaders.py              # load_data(), write_parquet/csv/json (dedup por defecto)
 │   ├── analytics/ranking.py       # 4 rankings (intersección, tramo, vialidad, zona)
+│   ├── quality/data_quality.py    # Deduplicación, severidad, anomalía 2021, coordenadas
 │   ├── model/export.py            # Extractos para ML (Parquet)
+│   ├── recommend/                 # Contramedidas, patrones, distancias, impacto
 │   ├── reports/                   # Reportes: PDF individual, HTML, PDF general, gráficas
-│   └── map/build_map.py           # Mapa Folium interactivo (Gi* opcional)
+│   ├── map/build_map.py           # Mapa Folium interactivo (Gi* opcional)
+│   ├── corridors/analysis.py      # Análisis de corredores (Fase D)
+│   ├── features/engineering.py    # Ingeniería de features (Fase B)
+│   └── signals/analysis.py        # Semáforos (Fase E)
 │
 ├── data/                          # Datos (ver data/*/README.md)
-│   ├── raw/                       # Fuentes originales (ignorado)
+│   ├── raw/                       # Fuentes originales (ignorado, no versionar)
 │   ├── processed/                 # Capas listas para la app (3 GPKG versionados)
 │   ├── interim/                   # Pasos intermedios (ignorado)
 │   └── external/                  # Fuentes auxiliares (ignorado)
@@ -48,10 +55,11 @@ sistema-de-revision-de-siniestros-viales/
 │   ├── reportes/                  # HTML/PDF de reporte general
 │   ├── fichas/                    # Fichas PDF individuales
 │   ├── graficas/                  # PNGs del reporte
-│   └── modelos/                   # Modelos entrenados (Fase B4)
+│   ├── modelos/                   # Modelos entrenados (Fase B4)
+│   └── recommendations/           # CSVs de recomendaciones (no versionar)
 │
 ├── reports/                       # Solo tablas pequeñas versionadas
-│   ├── top_50_*.csv               # Rankings Top 50
+│   ├── top_50_*.csv               # Rankings Top 50 (con indice_prioridad)
 │   ├── intersecciones_historico.csv
 │   ├── intersecciones_tendencia_anual.csv
 │   └── metadatos.json
@@ -64,7 +72,8 @@ sistema-de-revision-de-siniestros-viales/
 │   └── DECISIONES.md              # Registro de decisiones (D001–)
 │
 └── tests/                         # pytest + fixtures
-    └── test_import.py             # Imports, carga GPKG, rankings ordenados
+    ├── test_import.py             # Imports, carga GPKG, rankings ordenados, indice_prioridad
+    └── test_quality_dedupe.py     # Regresiones deduplicación y severidad
 ```
 
 ---
@@ -94,10 +103,17 @@ pip install -e ".[dev]"
 make run
 # o: python -m siniestros run
 
-# 4. Lanzar app Streamlit
-make app
+# 4. Lanzar app Streamlit (solo mapa interactivo, sin menú ni argumentos)
+./start.sh
 # o: streamlit run app/main.py
 ```
+
+### `start.sh` — lanzador mínimo
+
+`./start.sh` solo valida que exista `.venv` y ejecuta `streamlit run app/main.py`.
+- **No acepta argumentos** (`./start.sh --help` arranca Streamlit igual).
+- **Sin menú, sin pipeline, sin tests, sin variantes**: solo lanza la app con el mapa interactivo.
+- El mapa se genera en `outputs/mapa/mapa_siniestralidad_chihuahua.html` (ejecutar `make run` o `python -m siniestros run` antes si no existe).
 
 ### Comandos útiles (Makefile)
 
@@ -107,19 +123,19 @@ make app
 | `make run` | Pipeline completo → `outputs/` + `reports/` |
 | `make map` | Solo mapa interactivo → `outputs/mapa/` |
 | `make app` | Lanza Streamlit en `app/main.py` |
-| `make test` | Ejecuta `pytest` (9 tests) |
+| `make test` | Ejecuta `pytest` (14 tests) |
 | `make lint` | Ejecuta `ruff check .` |
 | `make clean` | Borra salidas generadas |
 
 ### CLI directa (`python -m siniestros`)
 
 ```bash
-python -m siniestros run        # Pipeline completo
-python -m siniestros map        # Solo mapa
-python -m siniestros report     # Solo reporte intersecciones
-python -m siniestros quality    # Chequeos calidad (Fase A1, stub)
-python -m siniestros recommend  # Contramedidas (Fase C, stub)
-python -m siniestros signals    # Semáforos (Fase E, stub)
+python -m siniestros run        # Pipeline completo (rankings + mapa + reporte)
+python -m siniestros map        # Solo mapa interactivo
+python -m siniestros report     # Solo reporte de intersecciones
+python -m siniestros quality    # Chequeos de calidad (dedup, severidad, 2021, coords)
+python -m siniestros recommend  # Contramedidas (patrones + impacto anual)
+python -m siniestros signals    # Semáforos (Fase E)
 ```
 
 ---
@@ -127,7 +143,7 @@ python -m siniestros signals    # Semáforos (Fase E, stub)
 ## 📊 Qué genera el pipeline (`make run`)
 
 ### En `reports/` (versionado, tablas pequeñas)
-- `top_50_intersecciones.csv` · `top_50_tramos.csv` · `top_50_vialidades.csv` · `top_50_zonas.csv`
+- `top_50_intersecciones.csv` · `top_50_tramos.csv` · `top_50_vialidades.csv` · `top_50_zonas.csv` — con columna `indice_prioridad`
 - `intersecciones_historico.csv` (catálogo completo)
 - `intersecciones_tendencia_anual.csv` (serie anual)
 - `metadatos.json` (versión, fuentes, salidas Parquet)
@@ -137,6 +153,8 @@ python -m siniestros signals    # Semáforos (Fase E, stub)
 - `reportes/reporte_intersecciones_historico.html|pdf` — Reporte ejecutivo + gráficas + catálogo
 - `graficas/*.png` — Tendencia anual, top 15 severidad, heatmap top 12
 - `fichas/seleccionado.pdf` — Ficha PDF individual (desde app)
+- `recommendations/recommendations_ranking.csv` — Contramedidas por patrón (no versionado)
+- `recommendations/detected_patterns.gpkg` — Patrones detectados (no versionado)
 
 ### En `data/processed/` (generado, ignorado)
 - `siniestros_modelo.parquet` · `tramos_modelo.parquet` · `puntos_criticos_modelo.parquet` — Extractos para ML
@@ -146,16 +164,18 @@ python -m siniestros signals    # Semáforos (Fase E, stub)
 ## 🗺️ Funcionalidades
 
 - **Mapa interactivo**: Tramos por nivel de riesgo (Empirical Bayes), heatmaps 2019–24 / 2022–24, zonas calientes Gi* (opcional), puntos críticos top 75 con popup.
-- **Rankings**: Intersecciones, tramos, vialidades, zonas — con `aforo_relativo` (proxy 0–100).
+- **Rankings**: Intersecciones, tramos, vialidades, zonas — con `indice_prioridad` (proxy 0–100).
 - **Reporte general**: Tendencias, observaciones de calidad, top 20, catálogo completo, 3 gráficas.
 - **Fichas PDF**: Individuales por elemento seleccionado en la app.
-- **Extensible**: Módulos stub para calidad (A1), features/ML (B), contramedidas (C), corredores (D), semáforos (E).
+- **Deduplicación**: Los siniestros se limpian por fecha+hora+lugar+calles al cargar (2021: 11,493 → 9,147 tras eliminar 2,346 duplicados).
+- **Contramedidas**: 10 medidas con efectividad numérica estructurada, impacto anual y BCR opt-in (economics.yaml, apagado por defecto).
+- **Extensible**: Módulos para calidad (A1), features/ML (B), contramedidas (C), corredores (D), semáforos (E).
 
 ---
 
-## 📐 Interpretación del aforo relativo
+## 📐 Interpretación del índice de prioridad
 
-`aforo_relativo` es un **índice proxy 0–100** (min-max ponderado), **no** un conteo vehicular.
+`indice_prioridad` es un **índice proxy 0–100** (min-max ponderado), **no** un conteo vehicular. Sustituye al antiguo `aforo_relativo`.
 
 | Nivel | Pesos (ver `config/scoring.yaml`) |
 |-------|-----------------------------------|
@@ -173,11 +193,12 @@ Si se incorporan aforos reales (SRC04), deben versionarse en `config/sources.yam
 Ver [`docs/LIMITACIONES.md`](docs/LIMITACIONES.md) para detalle completo.
 
 **Resumen**:
-1. **2021**: Salto atípico de registros — validar con INEGI antes de usar tendencias.
+1. **2021**: Salto atípico (11,493 registros). Se detectaron y eliminaron 2,346 duplicados por fecha+hora+lugar+calles (quedan 9,147). El volumen restante sigue sin validar con INEGI — no usar 2021 como baseline predictivo sin validación externa.
 2. **Geocodificación apilada**: Puntos críticos pueden concentrarse artificialmente.
-3. **Aforo relativo ≠ aforo real**: Solo priorización comparativa interna.
+3. **Índice de prioridad ≠ aforo real**: Solo priorización comparativa interna.
 4. **Sin aforos/semáforos reales**: Fases C y E requieren SRC04–SRC06.
-5. **PII en datos**: `siniestros_asignados.gpkg` incluye `sexo`, `edad`, `aliento`, `cinturon`, coords exactas. Ver `docs/DECISIONES.md` (D009).
+5. **PII en datos**: `siniestros_asignados.gpkg` incluye `sexo`, `edad`, `aliento`, `cinturón`, coords exactas. Ver `docs/DECISIONES.md` (D009).
+6. **BCR / costo**: solo se calculan si `economics.enabled: true` en `config/economics.yaml`; por defecto están apagados y el ranking usa siniestros prevenibles por año.
 
 ---
 
@@ -185,7 +206,8 @@ Ver [`docs/LIMITACIONES.md`](docs/LIMITACIONES.md) para detalle completo.
 
 | Archivo | Contenido |
 |---------|-----------|
-| `docs/LIMITACIONES.md` | Limitaciones técnicas y de datos |
+| `docs/GUIA_PROYECTO.md` | Guia de arquitectura, metodologia, estado, limitaciones y hoja de ruta |
+| `docs/LIMITACIONES.md` | Limitaciones técnicas y de datos (incluye cifras de deduplicación 2021) |
 | `docs/DATOS.md` | Diccionario de columnas (3 GPKG + rankings + reporte) |
 | `docs/DECISIONES.md` | Registro de decisiones D001–D014 |
 | `data/*/README.md` | Qué contiene cada carpeta de datos |
@@ -198,7 +220,7 @@ Ver [`docs/LIMITACIONES.md`](docs/LIMITACIONES.md) para detalle completo.
 ## 🧪 Tests y calidad
 
 ```bash
-make test   # pytest -v (9 tests: imports, carga GPKG, rankings ordenados)
+make test   # pytest -v (14 tests: imports, carga GPKG, rankings, dedupe, severidad)
 make lint   # ruff check . (sin errores)
 ```
 
@@ -222,24 +244,23 @@ make lint   # ruff check . (sin errores)
 **Sí versionar**:
 - `reports/top_50_*.csv`, `reports/intersecciones_*.csv`, `reports/metadatos.json`
 - `data/processed/{siniestros_asignados,tramos_con_metricas,puntos_criticos}.gpkg`
-- `config/*.yaml`, `src/`, `app/`, `tests/`, `docs/`, `pyproject.toml`, `Makefile`
+- `config/*.yaml`, `src/`, `app/`, `tests/`, `docs/`, `pyproject.toml`, `Makefile`, `start.sh`
 
 ---
 
-## 🗓️ Estado del proyecto (Fase 0 completada)
+## 🗓️ Estado del proyecto
 
 | Módulo | Estado | Notas |
 |--------|--------|-------|
-| Estructura base (`pyproject`, `Makefile`, `config/`) | ✅ | Fase 0 |
+| Estructura base (`pyproject`, `Makefile`, `config/`, `start.sh`) | ✅ | Fase 0 |
 | Paquete `siniestros` (settings, io, analytics, reports, map, model, cli) | ✅ | Fase 0 |
 | Pipeline `run|map|report` | ✅ | Fase 0 |
-| App Streamlit (`app/main.py`) | ✅ | Fase 0 |
-| Tests + lint | ✅ | Fase 0 |
+| App Streamlit (`app/main.py`) + `start.sh` | ✅ | Fase 0 |
 | Datos procesados (3 GPKG) | ✅ | Incluidos |
-| **Calidad de datos (dedup, stacked points)** | 🔄 Pendiente | Plan v1 Fase A1 |
-| **Hotspots Gi* real** | 🔄 Pendiente | Plan v1 Fase A2 |
-| **Features + ML (entrenamiento, registro)** | 🔄 Pendiente | Plan v1 Fase B |
-| **Contramedidas + distancias + impacto** | 🔄 Pendiente | Plan v1 Fase C |
+| **Calidad de datos (dedup, severidad, 2021, coords)** | ✅ | Fase A1 — implementado |
+| **Hotspots Gi* real** | ✅ | Fase A2 — implementado (mapa con capa opcional) |
+| **Features + ML extractos** | ✅ | Fase B — extractos Parquet listos |
+| **Contramedidas + distancias + impacto anual** | ✅ | Fase C — implementado |
 | **Fichas de corredor + brechas** | 🔄 Pendiente | Plan v1 Fase D |
 | **Semáforos (capacidad, Webster, offsets, apagones)** | 🔄 Pendiente | Plan v1 Fase E |
 
@@ -260,4 +281,4 @@ MIT — ver `pyproject.toml` (`license = "MIT"`).
 
 ---
 
-*Última actualización: 2026-12-03 (Fase 0 — Reorganización y limpieza)*
+*Última actualización: 2026-12-04 — Deduplicación real, severidad corregida, índice de prioridad, start.sh*

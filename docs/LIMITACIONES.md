@@ -1,10 +1,11 @@
 # Limitaciones conocidas
 
 ## 1. Salto de registros en 2021
-El volumen de siniestros registrados en 2021 es atípicamente alto respecto a años adyacentes. **No se ha validado con la fuente (INEGI)** si corresponde a:
+El volumen de siniestros registrados en 2021 es atípicamente alto respecto a años adyacentes (11,493 registros frente a rangos menores en 2019, 2020, 2022–2024). Se detectaron y eliminaron **2,346 filas duplicadas** de 2021 al aplicar la clave de deduplicación `fecha + hora + minutos + latitud + longitud + calle1 + calle2` (mismo evento capturado dos veces con distinto `id_unico`), reduciendo 2021 de 11,493 a **9,147 registros**. El volumen restante (≈9,1k) sigue sin validarse con la fuente (INEGI), por lo que no se descarta:
+
 - Mejora real en captura/reporte
 - Cambio metodológico en la fuente
-- Duplicación de registros
+- Duplicación residual no detectable por coordenadas+tiempo (misma clave pero distinto `id_unico`)
 - Error de geocodificación masiva
 
 **Impacto**: Las tendencias temporales que incluyen 2021 deben interpretarse con extrema cautela. No usar 2021 como baseline para modelos predictivos sin validación externa.
@@ -14,8 +15,8 @@ Múltiples siniestros pueden compartir coordenadas idénticas o muy cercanas (re
 
 **Mitigación**: El campo `calidad_match` en `siniestros_asignados.gpkg` indica calidad de la asignación a tramo. Filtrar por `calidad_match >= 0.8` para análisis finos.
 
-## 3. Aforo relativo ≠ aforo real
-`aforo_relativo` es un **índice proxy 0–100** construido con:
+## 3. Índice de priorización ≠ aforo real
+`indice_prioridad` es un **índice proxy 0–100** construido con:
 - Volumen de siniestros
 - Severidad
 - Participación de usuarios vulnerables (peatones, ciclistas, motocicletas)
@@ -34,7 +35,7 @@ Múltiples siniestros pueden compartir coordenadas idénticas o muy cercanas (re
 **No disponibles** en esta entrega. Requeridos para:
 - Fase C: Recomendaciones con distancias a semáforos
 - Fase E: Módulo de semáforos (capacidad, Webster, offsets, apagones)
-- Validación de `aforo_relativo`
+- Validación del índice de priorización
 
 Ver `config/sources.yaml` (SRC04, SRC05, SRC06).
 
@@ -48,4 +49,4 @@ No hay modelo entrenado en esta versión. Los `_modelo.parquet` son solo extract
 
 ---
 
-*Última actualización: 2026-12-03 (Fase 0 refactor)*
+*Última actualización: 2026-12-04 (deduplicación + severidad)*
